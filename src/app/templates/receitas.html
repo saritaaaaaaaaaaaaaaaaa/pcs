@@ -12,11 +12,9 @@
 
   <header>
     <a href="{{ url_for('index') }}" class="brand"><img src="{{ url_for('static', path='img/logo5.png') }}" alt="FoodToon"></a>
-    <form class="header-search" action="{{ url_for('receitas') }}" method="get">
-      <span aria-hidden="true">🔍</span>
-      <input type="search" name="titulo" value="{{ filters.titulo }}" placeholder="Pesquise receitas mágicas...">
-    </form>
+
     <nav class="nav-btns">
+      
       {% if user %}
       <span class="user-greeting">Olá, {{ user.nome }}!</span>
       <form action="/logout" method="post"><button type="submit" class="btn btn-outline">Sair</button></form>
@@ -36,6 +34,11 @@
         <p>Encontre sua próxima aventura na cozinha e deixe a imaginação temperar o prato.</p>
       </div>
     </section>
+
+    <div class="filter-cta">
+        <p>Quer compartilhar sua receita? Crie uma nova receita!</p>
+        <a href="{{ url_for('nova_receita') }}" class="btn btn-primary">Criar Receita</a>
+      </div>
 
     <section class="filter-panel" aria-labelledby="filter-title">
       <div class="filter-heading"><span>🔎</span><h2 id="filter-title">Encontre a receita ideal</h2></div>

@@ -40,12 +40,19 @@ def register(
 
 
 @router.post("/login")
-def login(request: Request, email: str = Form(...), senha: str = Form(...)):
+def login(
+    request: Request,
+    email: str = Form(...),
+    senha: str = Form(...),
+    next_url: str = Form(""),
+):
     user = authenticate_user(email, senha)
     if user is None:
         return RedirectResponse("/login?error=invalid", status_code=303)
     request.session["user"] = {"id": user["id"], "nome": user["nome"], "email": user["email"]}
-    return RedirectResponse("/", status_code=303)
+    # Aceita somente caminhos internos para não criar um redirecionamento aberto.
+    destination = next_url if next_url.startswith("/") and not next_url.startswith("//") else "/"
+    return RedirectResponse(destination, status_code=303)
 
 
 @router.post("/logout")

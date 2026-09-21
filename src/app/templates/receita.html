@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% if recipe_data %}{{ recipe_data.recipe.titulo }} · FoodToon{% else %}Receita não encontrada · FoodToon{% endif %}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/receitas.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/receita.css') }}">
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+  <header>
+    <a href="{{ url_for('index') }}" class="brand"><img src="{{ url_for('static', path='img/logo5.png') }}" alt="FoodToon"></a>
+    <nav class="nav-btns">
+      {% if user %}
+      <span class="user-greeting">Olá, {{ user.nome }}!</span>
+      <form action="/logout" method="post"><button type="submit" class="btn btn-outline">Sair</button></form>
+      {% else %}
+      <a href="/login" class="btn btn-outline">Entrar</a>
+      <a href="/cadastro" class="btn btn-primary">Criar Conta 🍳</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="recipe-detail-page">
+    <a href="{{ url_for('receitas') }}" class="back-link">← Voltar para receitas</a>
+    {% if not recipe_data %}
+    <section class="not-found" aria-labelledby="not-found-title">
+      <span aria-hidden="true">🍽️</span>
+      <h1 id="not-found-title">Receita não encontrada</h1>
+      <p>Esta receita não existe ou pode ter sido removida.</p>
+      <a class="btn btn-primary" href="{{ url_for('receitas') }}">Explorar receitas</a>
+    </section>
+    {% else %}
+    {% set recipe = recipe_data.recipe %}
+    {% if created %}<p class="creation-success" role="status">Receita criada com sucesso! 🎉</p>{% endif %}
+    <section class="recipe-hero" aria-labelledby="recipe-title">
+      <div class="recipe-heading">
+        <span class="eyebrow">{{ recipe.categoria_nome or 'Receita especial' }}</span>
+        <h1 id="recipe-title">{{ recipe.titulo }}</h1>
+      </div>
+      <div class="recipe-overview">
+        <div class="main-photo">
+          {% set first_image = (recipe_data.gallery[0].caminho if recipe_data.gallery else recipe.imagem) %}
+          {% if first_image %}<img src="{{ first_image }}" alt="{{ recipe.titulo }}">{% else %}<span aria-hidden="true">🍽️</span>{% endif %}
+        </div>
+        {% if recipe_data.gallery %}
+        <div class="photo-thumbnails" aria-label="Fotos da receita">
+          {% for image in recipe_data.gallery %}
+          <img src="{{ image.caminho }}" alt="Miniatura de {{ recipe.titulo }}">
+          {% endfor %}
+        </div>
+        {% elif recipe.imagem %}
+        <div class="photo-thumbnails" aria-label="Fotos da receita"><img src="{{ recipe.imagem }}" alt="Miniatura de {{ recipe.titulo }}"></div>
+        {% endif %}
+        <aside class="specifications" aria-label="Especificações da receita">
+          <h2>Detalhes da receita</h2>
+          <dl>
+            <div><dt>Categoria</dt><dd>{{ recipe.categoria_nome or 'Não informada' }}</dd></div>
+            <div><dt>Dificuldade</dt><dd>{{ recipe.dificuldade or 'Não informada' }}</dd></div>
+            {% if recipe.tempo_preparo %}<div><dt>Tempo de preparo</dt><dd>{{ recipe.tempo_preparo }}</dd></div>{% endif %}
+          </dl>
+          {% if recipe.descricao %}<p class="recipe-description">{{ recipe.descricao }}</p>{% endif %}
+          <p class="rating-summary">★ {% if recipe.media_avaliacoes %}{{ '%.1f'|format(recipe.media_avaliacoes) }}{% else %}Sem avaliações{% endif %} <span>({{ recipe.total_avaliacoes }} avaliação{{ '' if recipe.total_avaliacoes == 1 else 'ões' }})</span></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="detail-card ingredients-card" aria-labelledby="ingredients-title">
+      <h2 id="ingredients-title">🥣 Ingredientes</h2>
+      {% if recipe_data.ingredients %}
+      <ul class="ingredients-list">
+        {% for ingredient in recipe_data.ingredients %}<li><span aria-hidden="true">□</span>{% if ingredient.quantidade %}{{ ingredient.quantidade }} {% endif %}{{ ingredient.nome }}</li>{% endfor %}
+      </ul>
+      {% else %}<p class="muted-message">Os ingredientes desta receita ainda não foram informados.</p>{% endif %}
+    </section>
+
+    <section class="detail-card preparation-card" aria-labelledby="preparation-title">
+      <h2 id="preparation-title">👨‍🍳 Modo de preparo</h2>
+      {% if recipe_data.steps %}
+      <ol class="steps-list">{% for step in recipe_data.steps %}<li>{{ step.descricao or 'Passo sem descrição.' }}</li>{% endfor %}</ol>
+      {% else %}<p class="muted-message">O modo de preparo desta receita ainda não foi informado.</p>{% endif %}
+    </section>
+
+    <section id="avaliacoes" class="detail-card reviews-card" aria-labelledby="reviews-title">
+      <div class="reviews-heading"><div><h2 id="reviews-title">⭐ Avaliações</h2><p><strong>{% if recipe.media_avaliacoes %}{{ '%.1f'|format(recipe.media_avaliacoes) }} de 5{% else %}Ainda sem nota{% endif %}</strong> · {{ recipe.total_avaliacoes }} avaliação{{ '' if recipe.total_avaliacoes == 1 else 'ões' }}</p></div></div>
+
+      {% if user %}
+        {% if user_review %}
+        <div class="user-review-box">
+          <h3>Sua avaliação</h3>
+          <div class="review review-user">
+            <div class="review-avatar">{{ (user.nome or 'U')[0]|upper }}</div>
+            <div>
+              <h3>{{ user.nome }}</h3>
+              <p class="review-stars">{{ '★' * user_review.nota }}<span>{{ '★' * (5 - user_review.nota) }}</span></p>
+              {% if user_review.comentario %}<p>{{ user_review.comentario }}</p>{% endif %}
+            </div>
+          </div>
+          <form method="post" action="{{ url_for('delete_recipe_review', recipe_id=recipe.id) }}" class="delete-review-form">
+            <button type="submit" class="btn btn-outline danger">Excluir minha avaliação</button>
+          </form>
+        </div>
+        {% else %}
+        <form class="review-form" method="post" action="{{ url_for('avaliar_receita', recipe_id=recipe.id) }}">
+          <fieldset><legend>Deixe sua avaliação</legend><div class="rating-options">{% for score in range(1, 6) %}<label><input type="radio" name="nota" value="{{ score }}" required><span>{{ score }} ★</span></label>{% endfor %}</div></fieldset>
+          <label for="comentario">Comentário <span>(opcional)</span></label><textarea id="comentario" name="comentario" maxlength="1000" placeholder="Conte como ficou a receita!"></textarea>
+          <button type="submit" class="btn btn-primary">Enviar avaliação</button>
+        </form>
+        {% endif %}
+      {% else %}
+      <p class="login-prompt">Quer contar o que achou? <a href="/login?next=/receita/{{ recipe.id }}">Entre na sua conta</a> para avaliar.</p>
+      {% endif %}
+
+      <div class="review-list">
+        {% for review in recipe_data.reviews %}
+        <article class="review">
+          <div class="review-avatar">{{ (review.usuario_nome or 'C')[0]|upper }}</div>
+          <div>
+            <h3>{{ review.usuario_nome or 'Chef FoodToon' }}</h3>
+            <p class="review-stars">{{ '★' * review.nota }}<span>{{ '★' * (5 - review.nota) }}</span></p>
+            {% if review.comentario %}<p>{{ review.comentario }}</p>{% endif %}
+          </div>
+        </article>
+        {% else %}<p class="muted-message">Seja a primeira pessoa a avaliar esta receita!</p>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </main>
+  <footer><span class="footer-logo">Food<span>Toon</span></span><span class="footer-center">Receitas mágicas para cozinhar e sorrir.</span><span class="footer-emojis">🍰 🍕 🧁</span></footer>
+</body>
+</html>

@@ -1,0 +1,361 @@
+ANALISE DO BANCO DE DADOS
+==========================
+
+Visao geral
+-----------
+
+O banco usado pela aplicacao esta em:
+
+    src/data/app.db
+
+A conexao e criada em src/app/database.py, e o caminho e calculado como
+src/data/app.db.
+
+Atualmente existem:
+
+- users
+- categorias
+- receitas
+- ingredientes
+- preparo
+- avaliacoes
+- favoritos
+- sqlite_sequence, tabela interna do SQLite
+
+O banco contem 4 usuarios, 2 categorias e nenhuma receita, ingrediente, etapa
+de preparo, avaliacao ou favorito.
+
+
+1. Tabela users
+===============
+
+Criada pela aplicacao em src/app/database.py.
+
++------------------+----------+----------------------------+--------------------------+
+| Coluna           | Tipo     | Regras                     | Finalidade               |
++------------------+----------+----------------------------+--------------------------+
+| id               | INTEGER  | Chave primaria,           | Identificador do usuario |
+|                  |          | autoincremento            |                          |
+| nome             | TEXT     | Obrigatorio               | Nome exibido             |
+| email            | TEXT     | Obrigatorio, unico        | Login do usuario         |
+| senha_hash       | TEXT     | Obrigatorio               | Senha armazenada com     |
+|                  |          |                            | hash                     |
+| data_nascimento  | TEXT     | Obrigatorio               | Data de nascimento       |
+| telefone         | TEXT     | Opcional                  | Telefone                 |
+| nivel            | TEXT     | Obrigatorio               | Nivel ou perfil          |
+| ativo            | INTEGER  | Padrao 1                  | Indica se pode entrar    |
++------------------+----------+----------------------------+--------------------------+
+
+Relacoes logicas esperadas:
+
+    users 1 ---- N avaliacoes
+    users 1 ---- N favoritos
+
+Existe um erro no banco: as tabelas avaliacoes e favoritos referenciam uma
+ tabela chamada usuarios, que nao existe. A tabela real chama-se users.
+
+O cadastro e o login usam corretamente users, conforme
+src/app/repositories/user_repository.py.
+
+
+2. Tabela categorias
+====================
+
++--------+---------------------+---------------------+-------------------------+
+| Coluna | Tipo                | Regras              | Finalidade              |
++--------+---------------------+---------------------+-------------------------+
+| id     | INT AUTO_INCREMENT  | Chave primaria      | Identificador           |
+| nome   | VARCHAR(50)         | Obrigatorio         | Nome da categoria       |
++--------+---------------------+---------------------+-------------------------+
+
+Exemplos conceituais:
+
+    Doces
+    Massas
+    Bebidas
+
+A aplicacao consulta essa tabela para preencher o filtro de categorias em
+src/app/repositories/recipe_repository.py.
+
+
+3. Tabela receitas
+==================
+
++----------------+---------------------+-----------------------+------------------------+
+| Coluna         | Tipo                | Regras                | Finalidade             |
++----------------+---------------------+-----------------------+------------------------+
+| id             | INT AUTO_INCREMENT  | Chave primaria        | Identificador          |
+| titulo         | VARCHAR(150)        | Obrigatorio           | Nome da receita        |
+| descricao      | TEXT                | Opcional              | Descricao              |
+| imagem         | VARCHAR(255)        | Opcional              | Caminho ou URL         |
+| tempo_preparo  | VARCHAR(50)         | Opcional              | Tempo de preparo       |
+| dificuldade    | VARCHAR(50)         | Opcional              | Nivel de dificuldade   |
+| categoria_id   | INT                 | Opcional, chave       | Categoria da receita   |
+|                |                     | estrangeira           |                        |
+| criado_em      | TIMESTAMP           | Padrao data atual     | Data de criacao        |
++----------------+---------------------+-----------------------+------------------------+
+
+Relacao:
+
+    categorias 1 ---- N receitas
+
+Chave estrangeira:
+
+    receitas.categoria_id -> categorias.id
+
+Se uma categoria for excluida, categoria_id deve virar NULL por causa de
+ON DELETE SET NULL.
+
+A aplicacao usa essa tabela para:
+
+- buscar receitas por titulo;
+- filtrar por categoria;
+- filtrar por dificuldade;
+- ordenar pelas mais recentes;
+- calcular as mais bem avaliadas.
+
+Isso esta implementado em src/app/repositories/recipe_repository.py.
+
+
+4. Tabela ingredientes
+=====================
+
++-------------+---------------------+-----------------------+----------------------+
+| Coluna      | Tipo                | Regras                | Finalidade           |
++-------------+---------------------+-----------------------+----------------------+
+| id          | INT AUTO_INCREMENT  | Chave primaria        | Identificador        |
+| receita_id  | INT                 | Obrigatorio, chave    | Receita relacionada  |
+|             |                     | estrangeira           |                      |
+| nome        | VARCHAR(100)        | Obrigatorio           | Nome do ingrediente  |
+| quantidade  | VARCHAR(50)         | Opcional              | Quantidade utilizada |
++-------------+---------------------+-----------------------+----------------------+
+
+Relacao:
+
+    receitas 1 ---- N ingredientes
+
+Chave estrangeira:
+
+    ingredientes.receita_id -> receitas.id
+
+Com ON DELETE CASCADE: ao excluir uma receita, seus ingredientes deveriam ser
+excluidos automaticamente.
+
+Atualmente essa tabela nao e utilizada pelos repositorios da aplicacao.
+
+
+5. Tabela preparo
+=================
+
++---------------+---------------------+-----------------------+----------------------+
+| Coluna        | Tipo                | Regras                | Finalidade           |
++---------------+---------------------+-----------------------+----------------------+
+| id            | INT AUTO_INCREMENT  | Chave primaria        | Identificador        |
+| receita_id    | INT                 | Obrigatorio, chave    | Receita relacionada  |
+|               |                     | estrangeira           |                      |
+| passo_numero  | INT                 | Opcional              | Ordem do passo       |
+| descricao     | TEXT                | Opcional              | Instrucao do preparo |
++---------------+---------------------+-----------------------+----------------------+
+
+Relacao:
+
+    receitas 1 ---- N preparo
+
+Chave estrangeira:
+
+    preparo.receita_id -> receitas.id
+
+Tambem usa ON DELETE CASCADE, portanto os passos deveriam ser removidos junto
+com a receita.
+
+
+6. Tabela avaliacoes
+====================
+
++-------------+---------------------+-----------------------+-------------------------+
+| Coluna      | Tipo                | Regras                | Finalidade              |
++-------------+---------------------+-----------------------+-------------------------+
+| id          | INT AUTO_INCREMENT  | Chave primaria        | Identificador           |
+| usuario_id  | INT                 | Obrigatorio, chave    | Usuario que avaliou     |
+|             |                     | estrangeira           |                         |
+| receita_id  | INT                 | Obrigatorio, chave    | Receita avaliada        |
+| nota        | INT                 | Entre 1 e 5          | Nota dada               |
+| comentario  | TEXT                | Opcional              | Comentario              |
+| criado_em   | TIMESTAMP           | Padrao data atual     | Data da avaliacao       |
++-------------+---------------------+-----------------------+-------------------------+
+
+Relacoes esperadas:
+
+    users 1 ---- N avaliacoes
+    receitas 1 ---- N avaliacoes
+
+A relacao com receitas esta definida:
+
+    avaliacoes.receita_id -> receitas.id
+
+A relacao com usuarios esta incorreta no banco:
+
+    avaliacoes.usuario_id -> usuarios.id
+
+Deveria ser:
+
+    avaliacoes.usuario_id -> users.id
+
+A nota possui a restricao:
+
+    CHECK (nota >= 1 AND nota <= 5)
+
+O calculo das receitas mais bem avaliadas usa:
+
+    AVG(avaliacoes.nota)
+    COUNT(avaliacoes.id)
+
+Esse calculo esta em src/app/repositories/recipe_repository.py.
+
+Como o codigo usa INNER JOIN avaliacoes, receitas sem nenhuma avaliacao nao
+aparecem na secao de receitas mais bem avaliadas.
+
+
+7. Tabela favoritos
+===================
+
++-------------+---------------------+-----------------------+-------------------------+
+| Coluna      | Tipo                | Regras                | Finalidade              |
++-------------+---------------------+-----------------------+-------------------------+
+| id          | INT AUTO_INCREMENT  | Chave primaria        | Identificador           |
+| usuario_id  | INT                 | Obrigatorio, chave    | Usuario que favoritou   |
+|             |                     | estrangeira           |                         |
+| receita_id  | INT                 | Obrigatorio, chave    | Receita favoritada      |
+| criado_em   | TIMESTAMP           | Padrao data atual     | Data do favorito        |
++-------------+---------------------+-----------------------+-------------------------+
+
+Relacoes esperadas:
+
+    users 1 ---- N favoritos
+    receitas 1 ---- N favoritos
+
+Existe uma restricao unica:
+
+    UNIQUE (usuario_id, receita_id)
+
+Isso impede que o mesmo usuario favorite a mesma receita mais de uma vez.
+
+Assim como em avaliacoes, a referencia esta errada:
+
+    favoritos.usuario_id -> usuarios.id
+
+O correto seria:
+
+    favoritos.usuario_id -> users.id
+
+
+8. Diagrama das relacoes pretendidas
+====================================
+
+    USERS 1 -------- N AVALIACOES N -------- 1 RECEITAS
+      |                                      |
+      |                                      |
+      N                                      N
+   FAVORITOS                            INGREDIENTES
+      |
+      |
+      N
+   RECEITAS
+
+    CATEGORIAS 1 -------- N RECEITAS
+    RECEITAS   1 -------- N PREPARO
+    RECEITAS   1 -------- N AVALIACOES
+    RECEITAS   1 -------- N FAVORITOS
+
+
+9. Problemas tecnicos encontrados
+=================================
+
+9.1. users versus usuarios
+--------------------------
+
+A aplicacao cria e consulta users, mas duas tabelas referenciam usuarios.
+
+Isso pode causar erro quando avaliacoes ou favoritos forem inseridos,
+especialmente se as chaves estrangeiras forem ativadas.
+
+
+9.2. Chaves estrangeiras estao desativadas
+------------------------------------------
+
+A conexao da aplicacao nao executa:
+
+    PRAGMA foreign_keys = ON;
+
+No SQLite, as chaves estrangeiras ficam desativadas por conexao por padrao.
+Portanto, atualmente o banco pode aceitar dados relacionados a registros
+inexistentes.
+
+
+9.3. AUTO_INCREMENT esta no formato do MySQL
+--------------------------------------------
+
+As tabelas usam definicoes como:
+
+    id INT AUTO_INCREMENT PRIMARY KEY
+
+No SQLite, o formato recomendado e:
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT
+
+A tabela users esta correta. As outras tabelas podem nao gerar IDs
+automaticamente da forma esperada.
+
+
+9.4. create_tables() cria somente users
+--------------------------------------
+
+A funcao create_tables() em src/app/database.py nao cria categorias, receitas,
+ingredientes, preparo, avaliacoes nem favoritos.
+
+Assim, se o banco for apagado e a aplicacao reiniciar, o cadastro funcionara,
+mas a pagina de receitas podera falhar porque as tabelas de receitas nao serao
+recriadas.
+
+
+9.5. As tabelas de receitas nao sao usadas completamente
+--------------------------------------------------------
+
+Atualmente o codigo consulta:
+
+- categorias;
+- receitas;
+- avaliacoes.
+
+Mas ainda nao existem repositorios ou rotas para:
+
+- cadastrar receitas;
+- consultar ingredientes;
+- consultar etapas de preparo;
+- criar avaliacoes;
+- criar favoritos.
+
+
+10. Resumo
+==========
+
+A estrutura representa uma aplicacao de receitas com:
+
+- usuarios;
+- categorias;
+- receitas;
+- ingredientes;
+- modo de preparo;
+- avaliacoes;
+- favoritos.
+
+O modelo de dados pretendido e coerente, mas o banco atual ainda esta
+parcialmente integrado a aplicacao.
+
+Os principais ajustes necessarios sao:
+
+1. trocar referencias de usuarios para users;
+2. corrigir os IDs para INTEGER PRIMARY KEY AUTOINCREMENT;
+3. ativar PRAGMA foreign_keys = ON;
+4. criar todas as tabelas em create_tables();
+5. implementar os repositorios e rotas das tabelas ainda nao utilizadas.

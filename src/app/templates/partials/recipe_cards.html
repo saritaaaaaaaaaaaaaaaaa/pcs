@@ -2,7 +2,7 @@
 {% if recipes %}
 <div class="recipes-grid">
   {% for recipe in recipes %}
-  <article class="recipe-card">
+  <a class="recipe-card" href="{{ url_for('receita', recipe_id=recipe.id) }}" aria-label="Ver receita: {{ recipe.titulo }}">
     <div class="card-image">
       {% if recipe.imagem %}<img src="{{ recipe.imagem }}" alt="{{ recipe.titulo }}">{% else %}<span aria-hidden="true">🍽️</span>{% endif %}
     </div>
@@ -12,7 +12,7 @@
       <p>{{ recipe.descricao or 'Sem descrição disponível.' }}</p>
       <div class="card-footer"><span>⏱️ {{ recipe.tempo_preparo or 'Tempo não informado' }}</span><span>🌱 {{ recipe.dificuldade or 'Dificuldade não informada' }}</span></div>
     </div>
-  </article>
+  </a>
   {% endfor %}
 </div>
 {% else %}

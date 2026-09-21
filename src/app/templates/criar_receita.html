@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Criar Receita · FoodToon</title>
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/receitas.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/criar_receita.css') }}">
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+  <header>
+    <a href="{{ url_for('index') }}" class="brand"><img src="{{ url_for('static', path='img/logo5.png') }}" alt="FoodToon"></a>
+    <nav class="nav-btns">
+      <span class="user-greeting">Olá, {{ user.nome }}!</span>
+      <form action="/logout" method="post"><button type="submit" class="btn btn-outline">Sair</button></form>
+    </nav>
+  </header>
+  <main class="creation-page">
+    <a href="{{ url_for('receitas') }}" class="back-link">← Voltar para receitas</a>
+    <div class="creation-intro">
+      <span class="eyebrow">✨ Sua cozinha, sua magia</span>
+      <h1>Crie uma nova <span>receita</span></h1>
+      <p>Preencha os detalhes para compartilhar sua criação com a comunidade.</p>
+    </div>
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+    <form class="creation-form" method="post" action="{{ url_for('criar_receita') }}" enctype="multipart/form-data">
+      <section>
+        <h2>Detalhes da receita</h2>
+        <label>Título
+          <input name="titulo" maxlength="150" required value="{{ form_data.titulo or '' }}">
+        </label>
+        <label>Descrição
+          <textarea name="descricao" placeholder="Conte um pouco sobre a receita">{{ form_data.descricao or '' }}</textarea>
+        </label>
+        <div class="two-columns">
+          <label>Tempo de preparo
+            <input name="tempo_preparo" maxlength="50" placeholder="Ex.: 45 min" value="{{ form_data.tempo_preparo or '' }}">
+          </label>
+          <label>Dificuldade
+            <select name="dificuldade">
+              <option value="">Selecione</option>
+              <option value="Fácil" {% if form_data.dificuldade == 'Fácil' %}selected{% endif %}>Fácil</option>
+              <option value="Média" {% if form_data.dificuldade == 'Média' %}selected{% endif %}>Média</option>
+              <option value="Difícil" {% if form_data.dificuldade == 'Difícil' %}selected{% endif %}>Difícil</option>
+            </select>
+          </label>
+        </div>
+        <label>Categoria
+          <select name="categoria_id">
+            <option value="">Selecione uma categoria</option>
+            {% for category in categories %}
+            <option value="{{ category.id }}" {% if form_data.categoria_id|string == category.id|string %}selected{% endif %}>{{ category.nome }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <h2>Fotos da receita</h2>
+        <div class="upload-box">
+          <label class="upload-label" for="imagens">Selecionar imagens (até 6)</label>
+          <input id="imagens" type="file" name="imagens" accept="image/jpeg,image/png,image/webp" multiple>
+          <p class="upload-hint">JPG, PNG ou WEBP · até 5 MB cada</p>
+          <div id="image-preview" class="image-preview" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="section-top">
+          <h2>Ingredientes</h2>
+          <button type="button" class="add-row" data-target="ingredient">Adicionar</button>
+        </div>
+        <div id="ingredient-list" class="repeat-list">
+          <div class="repeat-row">
+            <input type="text" name="ingrediente_nome" placeholder="Nome do ingrediente" value="{{ (form_data.ingredientes[0][0] if form_data.ingredientes and form_data.ingredientes|length > 0 else '') }}">
+            <input type="text" name="ingrediente_quantidade" placeholder="Quantidade" value="{{ (form_data.ingredientes[0][1] if form_data.ingredientes and form_data.ingredientes|length > 0 else '') }}">
+            <button type="button" class="remove-row" aria-label="Remover ingrediente">×</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="section-top">
+          <h2>Modo de preparo</h2>
+          <button type="button" class="add-row" data-target="step">Adicionar</button>
+        </div>
+        <div id="step-list" class="repeat-list">
+          <div class="repeat-row step-row">
+            <span>1</span>
+            <input type="text" name="passo_descricao" placeholder="Descreva o passo" value="{{ (form_data.passos[0] if form_data.passos and form_data.passos|length > 0 else '') }}">
+            <button type="button" class="remove-row" aria-label="Remover passo">×</button>
+          </div>
+        </div>
+      </section>
+
+      <button class="btn btn-primary submit-recipe" type="submit">Salvar receita</button>
+    </form>
+  </main>
+
+  <script>
+    const maxFiles = 6;
+    const input = document.getElementById('imagens');
+    const preview = document.getElementById('image-preview');
+    const selectedFiles = [];
+
+    const renderPreview = () => {
+      preview.innerHTML = '';
+      selectedFiles.forEach((file, index) => {
+        const card = document.createElement('div');
+        card.className = 'preview-card';
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(file);
+        img.alt = `Pré-visualização ${index + 1}`;
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'remove-preview';
+        removeBtn.textContent = '×';
+        removeBtn.addEventListener('click', () => {
+          selectedFiles.splice(index, 1);
+          const dataTransfer = new DataTransfer();
+          selectedFiles.forEach(item => dataTransfer.items.add(item));
+          input.files = dataTransfer.files;
+          renderPreview();
+        });
+        card.appendChild(img);
+        card.appendChild(removeBtn);
+        preview.appendChild(card);
+      });
+    };
+
+    input.addEventListener('change', (event) => {
+      const files = Array.from(event.target.files || []);
+      const merged = [...selectedFiles, ...files].slice(0, maxFiles);
+      selectedFiles.length = 0;
+      merged.forEach(file => selectedFiles.push(file));
+      const dataTransfer = new DataTransfer();
+      selectedFiles.forEach(file => dataTransfer.items.add(file));
+      input.files = dataTransfer.files;
+      renderPreview();
+    });
+
+    document.querySelectorAll('.add-row').forEach(button => {
+      button.addEventListener('click', () => {
+        const list = document.getElementById(button.dataset.target === 'ingredient' ? 'ingredient-list' : 'step-list');
+        const row = document.createElement('div');
+        row.className = 'repeat-row' + (button.dataset.target === 'step' ? ' step-row' : '');
+        if (button.dataset.target === 'ingredient') {
+          row.innerHTML = '<input type="text" name="ingrediente_nome" placeholder="Nome do ingrediente"><input type="text" name="ingrediente_quantidade" placeholder="Quantidade"><button type="button" class="remove-row" aria-label="Remover ingrediente">×</button>';
+        } else {
+          const lastStep = list.querySelectorAll('.step-row').length + 1;
+          row.innerHTML = '<span>' + lastStep + '</span><input type="text" name="passo_descricao" placeholder="Descreva o passo"><button type="button" class="remove-row" aria-label="Remover passo">×</button>';
+        }
+        row.querySelector('.remove-row').addEventListener('click', () => row.remove());
+        list.appendChild(row);
+      });
+    });
+
+    document.addEventListener('click', (event) => {
+      const removeBtn = event.target.closest('.remove-row');
+      if (removeBtn) {
+        const row = removeBtn.closest('.repeat-row');
+        if (row) row.remove();
+      }
+    });
+  </script>
+</body>
+</html>

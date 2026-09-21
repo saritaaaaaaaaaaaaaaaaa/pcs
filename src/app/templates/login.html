@@ -35,6 +35,7 @@
             {% endif %}
 
             <form action="/login" method="post">
+                {% if next_url %}<input type="hidden" name="next_url" value="{{ next_url }}">{% endif %}
                 <div class="field">
                     <label for="contato">Email ou Telefone</label>
                     <div class="input-wrap">
