@@ -3,25 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% if recipe_data %}{{ recipe_data.recipe.titulo }} · FoodToon{% else %}Receita não encontrada · FoodToon{% endif %}</title>
+  <title>{% if recipe_data %}{{ recipe_data.recipe.titulo }} · Sabor PC’s{% else %}Receita não encontrada · Sabor PC’s{% endif %}</title>
   <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', path='css/receitas.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/receita.css') }}">
-</head>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', path='css/design-system.css') }}"></head>
 <body>
   <div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
-  <header>
-    <a href="{{ url_for('index') }}" class="brand"><img src="{{ url_for('static', path='img/logo5.png') }}" alt="FoodToon"></a>
-    <nav class="nav-btns">
-      {% if user %}
-      <span class="user-greeting">Olá, {{ user.nome }}!</span>
-      <form action="/logout" method="post"><button type="submit" class="btn btn-outline">Sair</button></form>
-      {% else %}
-      <a href="/login" class="btn btn-outline">Entrar</a>
-      <a href="/cadastro" class="btn btn-primary">Criar Conta 🍳</a>
-      {% endif %}
-    </nav>
-  </header>
+  {% include 'partials/header.html' %}
 
   <main class="recipe-detail-page">
     <a href="{{ url_for('receitas') }}" class="back-link">← Voltar para receitas</a>
@@ -68,7 +57,7 @@
     </section>
 
     <section class="detail-card ingredients-card" aria-labelledby="ingredients-title">
-      <h2 id="ingredients-title">🥣 Ingredientes</h2>
+      <h2 id="ingredients-title">Ingredientes</h2>
       {% if recipe_data.ingredients %}
       <ul class="ingredients-list">
         {% for ingredient in recipe_data.ingredients %}<li><span aria-hidden="true">□</span>{% if ingredient.quantidade %}{{ ingredient.quantidade }} {% endif %}{{ ingredient.nome }}</li>{% endfor %}
@@ -77,14 +66,14 @@
     </section>
 
     <section class="detail-card preparation-card" aria-labelledby="preparation-title">
-      <h2 id="preparation-title">👨‍🍳 Modo de preparo</h2>
+      <h2 id="preparation-title">Modo de preparo</h2>
       {% if recipe_data.steps %}
       <ol class="steps-list">{% for step in recipe_data.steps %}<li>{{ step.descricao or 'Passo sem descrição.' }}</li>{% endfor %}</ol>
       {% else %}<p class="muted-message">O modo de preparo desta receita ainda não foi informado.</p>{% endif %}
     </section>
 
     <section id="avaliacoes" class="detail-card reviews-card" aria-labelledby="reviews-title">
-      <div class="reviews-heading"><div><h2 id="reviews-title">⭐ Avaliações</h2><p><strong>{% if recipe.media_avaliacoes %}{{ '%.1f'|format(recipe.media_avaliacoes) }} de 5{% else %}Ainda sem nota{% endif %}</strong> · {{ recipe.total_avaliacoes }} avaliação{{ '' if recipe.total_avaliacoes == 1 else 'ões' }}</p></div></div>
+      <div class="reviews-heading"><div><h2 id="reviews-title">Avaliações</h2><p><strong>{% if recipe.media_avaliacoes %}{{ '%.1f'|format(recipe.media_avaliacoes) }} de 5{% else %}Ainda sem nota{% endif %}</strong> · {{ recipe.total_avaliacoes }} avaliação{{ '' if recipe.total_avaliacoes == 1 else 'ões' }}</p></div></div>
 
       {% if user %}
         {% if user_review %}
@@ -118,7 +107,7 @@
         <article class="review">
           <div class="review-avatar">{{ (review.usuario_nome or 'C')[0]|upper }}</div>
           <div>
-            <h3>{{ review.usuario_nome or 'Chef FoodToon' }}</h3>
+            <h3>{{ review.usuario_nome or 'Chef Sabor PC’s' }}</h3>
             <p class="review-stars">{{ '★' * review.nota }}<span>{{ '★' * (5 - review.nota) }}</span></p>
             {% if review.comentario %}<p>{{ review.comentario }}</p>{% endif %}
           </div>
@@ -129,6 +118,6 @@
     </section>
     {% endif %}
   </main>
-  <footer><span class="footer-logo">Food<span>Toon</span></span><span class="footer-center">Receitas mágicas para cozinhar e sorrir.</span><span class="footer-emojis">🍰 🍕 🧁</span></footer>
+  {% include 'partials/footer.html' %}
 </body>
 </html>

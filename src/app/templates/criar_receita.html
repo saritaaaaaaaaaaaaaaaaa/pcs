@@ -3,24 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Criar Receita · FoodToon</title>
+  <title>Criar Receita · Sabor PC’s</title>
   <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', path='css/receitas.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/criar_receita.css') }}">
-</head>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', path='css/design-system.css') }}"></head>
 <body>
   <div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
-  <header>
-    <a href="{{ url_for('index') }}" class="brand"><img src="{{ url_for('static', path='img/logo5.png') }}" alt="FoodToon"></a>
-    <nav class="nav-btns">
-      <span class="user-greeting">Olá, {{ user.nome }}!</span>
-      <form action="/logout" method="post"><button type="submit" class="btn btn-outline">Sair</button></form>
-    </nav>
-  </header>
+  {% include 'partials/header.html' %}
   <main class="creation-page">
     <a href="{{ url_for('receitas') }}" class="back-link">← Voltar para receitas</a>
     <div class="creation-intro">
-      <span class="eyebrow">✨ Sua cozinha, sua magia</span>
+      <span class="eyebrow">COMPARTILHE SEU SABOR</span>
       <h1>Crie uma nova <span>receita</span></h1>
       <p>Preencha os detalhes para compartilhar sua criação com a comunidade.</p>
     </div>
@@ -73,11 +67,12 @@
           <button type="button" class="add-row" data-target="ingredient">Adicionar</button>
         </div>
         <div id="ingredient-list" class="repeat-list">
+          {% for item in form_data.ingredientes or [('', '')] %}
           <div class="repeat-row">
-            <input type="text" name="ingrediente_nome" placeholder="Nome do ingrediente" value="{{ (form_data.ingredientes[0][0] if form_data.ingredientes and form_data.ingredientes|length > 0 else '') }}">
-            <input type="text" name="ingrediente_quantidade" placeholder="Quantidade" value="{{ (form_data.ingredientes[0][1] if form_data.ingredientes and form_data.ingredientes|length > 0 else '') }}">
+            <input type="text" name="ingrediente_nome" placeholder="Nome do ingrediente" value="{{ item[0] }}">
+            <input type="text" name="ingrediente_quantidade" placeholder="Quantidade" value="{{ item[1] or '' }}">
             <button type="button" class="remove-row" aria-label="Remover ingrediente">×</button>
-          </div>
+          </div>{% endfor %}
         </div>
       </section>
 
@@ -87,11 +82,12 @@
           <button type="button" class="add-row" data-target="step">Adicionar</button>
         </div>
         <div id="step-list" class="repeat-list">
+          {% for step in form_data.passos or [''] %}
           <div class="repeat-row step-row">
-            <span>1</span>
-            <input type="text" name="passo_descricao" placeholder="Descreva o passo" value="{{ (form_data.passos[0] if form_data.passos and form_data.passos|length > 0 else '') }}">
+            <span>{{ loop.index }}</span>
+            <input type="text" name="passo_descricao" placeholder="Descreva o passo" value="{{ step }}">
             <button type="button" class="remove-row" aria-label="Remover passo">×</button>
-          </div>
+          </div>{% endfor %}
         </div>
       </section>
 
@@ -165,5 +161,5 @@
       }
     });
   </script>
-</body>
+{% include 'partials/footer.html' %}</body>
 </html>

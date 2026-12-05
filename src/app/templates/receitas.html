@@ -3,35 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Explorar Receitas · FoodToon</title>
+  <title>Explorar Receitas · Sabor PC’s</title>
   <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', path='css/receitas.css') }}">
-</head>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', path='css/design-system.css') }}"></head>
 <body>
   <div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
 
-  <header>
-    <a href="{{ url_for('index') }}" class="brand"><img src="{{ url_for('static', path='img/logo5.png') }}" alt="FoodToon"></a>
-
-    <nav class="nav-btns">
-      
-      {% if user %}
-      <span class="user-greeting">Olá, {{ user.nome }}!</span>
-      <form action="/logout" method="post"><button type="submit" class="btn btn-outline">Sair</button></form>
-      {% else %}
-      <a href="/login" class="btn btn-outline">Entrar</a>
-      <a href="/cadastro" class="btn btn-primary">Criar Conta 🍳</a>
-      {% endif %}
-    </nav>
-  </header>
+  {% include 'partials/header.html' %}
 
   <main>
     <section class="page-intro">
       <a href="{{ url_for('index') }}" class="back-link">← Voltar ao início</a>
       <div class="intro-copy">
-        <span class="eyebrow">✨ Cozinha encantada</span>
-        <h1>Explore receitas <span>mágicas</span></h1>
-        <p>Encontre sua próxima aventura na cozinha e deixe a imaginação temperar o prato.</p>
+        <span class="eyebrow">RECEITAS PARA COMPARTILHAR</span>
+        <h1>Encontre sua próxima <span>receita</span></h1>
+        <p>Encontre inspiração para todos os momentos à mesa.</p>
       </div>
     </section>
 
@@ -41,7 +28,7 @@
       </div>
 
     <section class="filter-panel" aria-labelledby="filter-title">
-      <div class="filter-heading"><span>🔎</span><h2 id="filter-title">Encontre a receita ideal</h2></div>
+      <div class="filter-heading"><h2 id="filter-title">Encontre a receita ideal</h2></div>
       <form class="filters" action="{{ url_for('receitas') }}" method="get">
         <label>Título da receita
           <input type="search" name="titulo" value="{{ filters.titulo }}" placeholder="Ex.: bolo de chocolate">
@@ -74,14 +61,14 @@
     {% endif %}
 
     <section class="recipe-section" aria-labelledby="latest-title">
-      <div class="section-heading"><div><h2 id="latest-title">Últimas receitas adicionadas</h2><p>Novidades fresquinhas saídas da nossa cozinha.</p></div><span>🧁</span></div>
+      <div class="section-heading"><div><h2 id="latest-title">Últimas receitas adicionadas</h2><p>Novidades fresquinhas saídas da nossa cozinha.</p></div></div>
       {% set recipes = latest_recipes %}{% include 'partials/recipe_cards.html' %}
     </section>
 
     <section class="recipe-section rated-section" aria-labelledby="rated-title">
-      <div class="section-heading"><div><h2 id="rated-title">Receitas mais bem avaliadas</h2><p>As queridinhas dos nossos chefzinhos.</p></div><span>⭐</span></div>
+      <div class="section-heading"><div><h2 id="rated-title">Receitas mais bem avaliadas</h2><p>As favoritas de quem cozinha com a gente.</p></div></div>
       {% set recipes = top_rated_recipes %}{% include 'partials/recipe_cards.html' %}
     </section>
   </main>
-</body>
+{% include 'partials/footer.html' %}</body>
 </html>

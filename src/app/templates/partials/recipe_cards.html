@@ -4,17 +4,17 @@
   {% for recipe in recipes %}
   <a class="recipe-card" href="{{ url_for('receita', recipe_id=recipe.id) }}" aria-label="Ver receita: {{ recipe.titulo }}">
     <div class="card-image">
-      {% if recipe.imagem %}<img src="{{ recipe.imagem }}" alt="{{ recipe.titulo }}">{% else %}<span aria-hidden="true">🍽️</span>{% endif %}
+      {% if recipe.imagem %}<img src="{{ recipe.imagem }}" alt="{{ recipe.titulo }}">{% else %}<span class="photo-placeholder" aria-hidden="true">sabor pc’s</span>{% endif %}
     </div>
     <div class="card-body">
       <div class="card-tags"><span>{{ recipe.categoria_nome or 'Sem categoria' }}</span>{% if recipe.media_avaliacoes is defined and recipe.media_avaliacoes %}<span class="rating">★ {{ '%.1f'|format(recipe.media_avaliacoes) }}</span>{% endif %}</div>
       <h3>{{ recipe.titulo }}</h3>
       <p>{{ recipe.descricao or 'Sem descrição disponível.' }}</p>
-      <div class="card-footer"><span>⏱️ {{ recipe.tempo_preparo or 'Tempo não informado' }}</span><span>🌱 {{ recipe.dificuldade or 'Dificuldade não informada' }}</span></div>
+      <div class="card-footer"><span>{{ recipe.tempo_preparo or 'Tempo não informado' }}</span><span>{{ recipe.dificuldade or 'Dificuldade não informada' }}</span></div>
     </div>
   </a>
   {% endfor %}
 </div>
 {% else %}
-<div class="empty-state"><span>🍰</span><p>Ainda não há receitas para mostrar por aqui.</p></div>
+<div class="empty-state"><p>Ainda não há receitas para mostrar por aqui.</p></div>
 {% endif %}
