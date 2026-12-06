@@ -33,6 +33,8 @@ def _create_recipe_tables(conn):
             tempo_preparo TEXT,
             dificuldade TEXT,
             categoria_id INTEGER,
+            usuario_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            status TEXT NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente','aprovada','reprovada')),
             criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (categoria_id) REFERENCES categorias(id) ON DELETE SET NULL
         );
@@ -62,47 +64,33 @@ def _create_recipe_tables(conn):
 
 
 def ensure_default_categories(conn):
-    default_categories = [
-        "Massas",
-        "Carnes",
-        "Frango",
-        "Peixes e frutos do mar",
-        "Saladas",
-        "Sopas e caldos",
-        "Arroz e acompanhamentos",
-        "Lanches",
-        "Pães",
-        "Bolos",
-        "Doces e sobremesas",
-        "Tortas",
-        "Bebidas",
-        "Café da manhã",
-        "Molhos",
-        "Receitas saudáveis",
-        "Receitas vegetarianas",
-    ]
+    categories = ("Doces", "Salgados", "Bebidas", "Saudáveis", "Kids", "Desenhos Animados")
+    aliases = {
+        "doce": "Doces", "doces e sobremesas": "Doces", "bolos": "Doces",
+        "salgado": "Salgados", "massas": "Salgados", "carnes": "Salgados",
+        "frango": "Salgados", "peixes e frutos do mar": "Salgados",
+        "sopas e caldos": "Salgados", "arroz e acompanhamentos": "Salgados",
+        "molhos": "Salgados", "bebida": "Bebidas",
+        "saudaveis": "Saudáveis", "receitas saudáveis": "Saudáveis",
+        "desenhos animados": "Desenhos Animados",
+    }
+    existing = conn.execute("SELECT id, nome FROM categorias ORDER BY id").fetchall()
+    target_ids = {}
+    for name in categories:
+        match = next((row for row in existing if row["nome"].strip().casefold() == name.casefold()), None)
+        if match:
+            target_ids[name] = match["id"]
+            conn.execute("UPDATE categorias SET nome = ? WHERE id = ?", (name, match["id"]))
+        else:
+            target_ids[name] = conn.execute("INSERT INTO categorias (nome) VALUES (?)", (name,)).lastrowid
 
-    existing = conn.execute("SELECT id, nome FROM categorias").fetchall()
-    seen = set()
     for row in existing:
-        name = (row["nome"] or "").strip()
-        if name:
-            seen.add(name.casefold())
-
-    for name in default_categories:
-        normalized = name.strip()
-        if normalized.casefold() not in seen:
-            conn.execute("INSERT INTO categorias (nome) VALUES (?)", (normalized,))
-            seen.add(normalized.casefold())
-
-    duplicates = conn.execute(
-        "SELECT MIN(id) AS keep_id, LOWER(TRIM(nome)) AS normalized_name FROM categorias GROUP BY LOWER(TRIM(nome)) HAVING COUNT(*) > 1"
-    ).fetchall()
-    for row in duplicates:
-        conn.execute(
-            "DELETE FROM categorias WHERE LOWER(TRIM(nome)) = ? AND id != ?",
-            (row["normalized_name"], row["keep_id"]),
-        )
+        if row["id"] in target_ids.values():
+            continue
+        name = row["nome"].strip().casefold()
+        target = aliases.get(name) or next((category for category in categories if category.casefold() == name), None)
+        conn.execute("UPDATE receitas SET categoria_id = ? WHERE categoria_id = ?", (target_ids.get(target), row["id"]))
+        conn.execute("DELETE FROM categorias WHERE id = ?", (row["id"],))
 
 
 def _recreate_table_with_correct_references(conn, table_name: str, create_sql: str):
@@ -304,11 +292,35 @@ def create_tables():
             data_nascimento TEXT NOT NULL,
             telefone TEXT,
             nivel TEXT NOT NULL,
+            foto_perfil BLOB,
             ativo INTEGER DEFAULT 1
         )
     """)
+    if not any(row["name"] == "foto_perfil" for row in conn.execute("PRAGMA table_info(users)")):
+        conn.execute("ALTER TABLE users ADD COLUMN foto_perfil BLOB")
     migrate_recipe_schema(conn)
+    if not any(row["name"] == "usuario_id" for row in conn.execute("PRAGMA table_info(receitas)")):
+        conn.execute("ALTER TABLE receitas ADD COLUMN usuario_id INTEGER REFERENCES users(id) ON DELETE SET NULL")
+    if not any(row["name"] == "status" for row in conn.execute("PRAGMA table_info(receitas)")):
+        conn.execute("ALTER TABLE receitas ADD COLUMN status TEXT NOT NULL DEFAULT 'aprovada' CHECK (status IN ('pendente','aprovada','reprovada'))")
     ensure_default_categories(conn)
     migrate_review_schema(conn)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS favoritos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            receita_id INTEGER NOT NULL REFERENCES receitas(id) ON DELETE CASCADE,
+            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (usuario_id, receita_id)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS avaliacao_imagens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            avaliacao_id INTEGER NOT NULL REFERENCES avaliacoes(id) ON DELETE CASCADE,
+            content_type TEXT NOT NULL,
+            conteudo BLOB NOT NULL
+        )
+    """)
     conn.commit()
     conn.close()

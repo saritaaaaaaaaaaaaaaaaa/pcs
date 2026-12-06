@@ -1,7 +1,7 @@
 import sqlite3
 from pathlib import Path
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form, Request, HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
@@ -31,6 +31,8 @@ def register(
     telefone: str | None = Form(None),
     nivel: str = Form(...),
 ):
+    if nivel not in {"iniciante", "intermediario", "avancado"}:
+        raise HTTPException(status_code=422, detail="Nível de experiência inválido")
     user = User(None, nome, email, data_nascimento, telefone, nivel, True, senha)
     try:
         register_user(user)

@@ -2,13 +2,14 @@ import sqlite3
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from app.repositories.recipe_repository import (
     category_exists,
     create_recipe,
-    create_review,
+    save_review,
+    get_review_image,
     delete_review,
     get_categories,
     get_difficulties,
@@ -17,6 +18,7 @@ from app.repositories.recipe_repository import (
     get_recipes_by_filters,
     get_review_by_user,
     get_top_rated_recipes,
+    get_top_rated_cartoon_recipes,
     save_uploaded_recipe_images,
 )
 
@@ -115,6 +117,7 @@ def recipes_page(
             else [],
             "has_filters": has_filters,
             "latest_recipes": get_latest_recipes(),
+            "cartoon_recipes": get_top_rated_cartoon_recipes(),
             "top_rated_recipes": get_top_rated_recipes(),
         },
     )
@@ -194,17 +197,18 @@ def create_recipe_page(
             ingredients,
             steps,
             image_paths=None,
+            user_id=request.session["user"]["id"],
         )
         if uploaded_files:
             save_uploaded_recipe_images(recipe_id, uploaded_files)
     except sqlite3.DatabaseError:
         return _creation_form(request, "Não foi possível salvar a receita. Tente novamente.", form_data)
-    return RedirectResponse(f"/receita/{recipe_id}?created=1", status_code=303)
+    return RedirectResponse("/receitas?enviada=1", status_code=303)
 
 
 @router.get("/receita/{recipe_id}", name="receita")
 def recipe_page(request: Request, recipe_id: int):
-    recipe_data = get_recipe_by_id(recipe_id)
+    recipe_data = get_recipe_by_id(recipe_id, published_only=True)
     user = request.session.get("user")
     if recipe_data is None:
         return templates.TemplateResponse(
@@ -213,6 +217,17 @@ def recipe_page(request: Request, recipe_id: int):
             context={"user": user, "recipe_data": None},
             status_code=404,
         )
+    is_favorite = False
+    account_csrf = None
+    if user:
+        from app.database import get_connection
+        from app.routers.account import csrf_token
+        conn = get_connection()
+        try:
+            is_favorite = bool(conn.execute('SELECT 1 FROM favoritos WHERE usuario_id=? AND receita_id=?', (user['id'], recipe_id)).fetchone())
+        finally:
+            conn.close()
+        account_csrf = csrf_token(request)
     return templates.TemplateResponse(
         request=request,
         name="receita.html",
@@ -221,6 +236,8 @@ def recipe_page(request: Request, recipe_id: int):
             "recipe_data": recipe_data,
             "user_review": get_review_by_user(recipe_id, user["id"]) if user else None,
             "created": request.query_params.get("created") == "1",
+            "is_favorite": is_favorite,
+            "account_csrf": account_csrf,
         },
     )
 
@@ -231,19 +248,56 @@ def review_recipe(
     recipe_id: int,
     nota: int = Form(...),
     comentario: str = Form(""),
+    imagens: list[UploadFile] = File([]),
 ):
+    return _save_review(request, recipe_id, nota, comentario, imagens, [], False)
+
+
+@router.post("/receita/{recipe_id}/avaliacoes/editar", name="editar_avaliacao")
+def edit_review(request: Request, recipe_id: int, nota: int = Form(...), comentario: str = Form(""), imagens: list[UploadFile] = File([]), remover_imagens: list[int] = Form([])):
+    return _save_review(request, recipe_id, nota, comentario, imagens, remover_imagens, True)
+
+
+def _save_review(request, recipe_id, nota, comentario, imagens, remover_imagens, edit):
     user = request.session.get("user")
     if user is None:
         return RedirectResponse(f"/login?next=/receita/{recipe_id}", status_code=303)
-    if get_recipe_by_id(recipe_id) is None:
+    if get_recipe_by_id(recipe_id, published_only=True) is None:
         raise HTTPException(status_code=404, detail="Receita não encontrada")
     if not 1 <= nota <= 5:
         raise HTTPException(status_code=422, detail="A nota deve estar entre 1 e 5")
-    if get_review_by_user(recipe_id, user["id"]) is not None:
-        raise HTTPException(status_code=409, detail="Você já avaliou esta receita.")
-
-    create_review(recipe_id, user["id"], nota, comentario.strip())
+    if len(comentario) > 1000:
+        raise HTTPException(status_code=422, detail="O comentário deve ter até 1000 caracteres.")
+    uploads = [file for file in imagens if file and file.filename]
+    if len(uploads) > 3:
+        raise HTTPException(status_code=422, detail="Cada avaliação pode ter até 3 imagens.")
+    images = []
+    for file in uploads:
+        content = file.file.read(MAX_UPLOAD_BYTES + 1)
+        if not content or len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=422, detail="Cada imagem deve ter até 5 MB e não pode estar vazia.")
+        if content.startswith(b'\xff\xd8\xff'):
+            mime = 'image/jpeg'
+        elif content.startswith(b'\x89PNG\r\n\x1a\n'):
+            mime = 'image/png'
+        elif content.startswith(b'RIFF') and content[8:12] == b'WEBP':
+            mime = 'image/webp'
+        else:
+            raise HTTPException(status_code=422, detail="Formato inválido. Use JPG, PNG ou WEBP.")
+        images.append((mime, content))
+    try:
+        save_review(recipe_id, user["id"], nota, comentario.strip(), images, remover_imagens, edit)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return RedirectResponse(f"/receita/{recipe_id}#avaliacoes", status_code=303)
+
+
+@router.get("/avaliacoes/imagens/{image_id}", name="imagem_avaliacao")
+def review_image(image_id: int):
+    image = get_review_image(image_id)
+    if image is None:
+        raise HTTPException(status_code=404, detail="Imagem não encontrada")
+    return Response(content=image["conteudo"], media_type=image["content_type"], headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/receita/{recipe_id}/avaliacoes/excluir")
@@ -251,7 +305,7 @@ def delete_recipe_review(request: Request, recipe_id: int):
     user = request.session.get("user")
     if user is None:
         return RedirectResponse(f"/login?next=/receita/{recipe_id}", status_code=303)
-    if get_recipe_by_id(recipe_id) is None:
+    if get_recipe_by_id(recipe_id, published_only=True) is None:
         raise HTTPException(status_code=404, detail="Receita não encontrada")
 
     review = get_review_by_user(recipe_id, user["id"])

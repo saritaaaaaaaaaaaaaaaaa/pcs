@@ -47,11 +47,13 @@
           <h2>Detalhes da receita</h2>
           <dl>
             <div><dt>Categoria</dt><dd>{{ recipe.categoria_nome or 'Não informada' }}</dd></div>
+            <div><dt>Receita compartilhada por</dt><dd>{% if recipe.autor_tem_foto %}<img class="inline-user-avatar" src="{{ url_for('user_photo', user_id=recipe.usuario_id) }}" alt="">{% endif %}{{ recipe.autor_nome or 'Autor não informado' }}</dd></div>
             <div><dt>Dificuldade</dt><dd>{{ recipe.dificuldade or 'Não informada' }}</dd></div>
             {% if recipe.tempo_preparo %}<div><dt>Tempo de preparo</dt><dd>{{ recipe.tempo_preparo }}</dd></div>{% endif %}
           </dl>
           {% if recipe.descricao %}<p class="recipe-description">{{ recipe.descricao }}</p>{% endif %}
           <p class="rating-summary">★ {% if recipe.media_avaliacoes %}{{ '%.1f'|format(recipe.media_avaliacoes) }}{% else %}Sem avaliações{% endif %} <span>({{ recipe.total_avaliacoes }} avaliação{{ '' if recipe.total_avaliacoes == 1 else 'ões' }})</span></p>
+          {% if user %}<form method="post" action="{{ url_for('account_favorite', recipe_id=recipe.id) }}"><input type="hidden" name="csrf" value="{{ account_csrf }}"><input type="hidden" name="acao" value="{{ 'remover' if is_favorite else 'adicionar' }}"><button class="btn btn-outline" type="submit">{{ '♥ Remover dos favoritos' if is_favorite else '♡ Salvar nos favoritos' }}</button></form>{% else %}<a class="btn btn-outline" href="/login?next=/receita/{{ recipe.id }}">♡ Entre para favoritar</a>{% endif %}
         </aside>
       </div>
     </section>
@@ -80,21 +82,33 @@
         <div class="user-review-box">
           <h3>Sua avaliação</h3>
           <div class="review review-user">
-            <div class="review-avatar">{{ (user.nome or 'U')[0]|upper }}</div>
+            <div class="review-avatar">{% if user.tem_foto %}<img src="{{ url_for('user_photo', user_id=user.id) }}" alt="">{% else %}{{ (user.nome or 'U')[0]|upper }}{% endif %}</div>
             <div>
               <h3>{{ user.nome }}</h3>
               <p class="review-stars">{{ '★' * user_review.nota }}<span>{{ '★' * (5 - user_review.nota) }}</span></p>
               {% if user_review.comentario %}<p>{{ user_review.comentario }}</p>{% endif %}
             </div>
           </div>
+          <details class="edit-review">
+            <summary>Editar minha avaliação</summary>
+            <form class="review-form" method="post" enctype="multipart/form-data" action="{{ url_for('editar_avaliacao', recipe_id=recipe.id) }}">
+              <fieldset><legend>Nota</legend><div class="rating-options">{% for score in range(1, 6) %}<label><input type="radio" name="nota" value="{{ score }}" {% if user_review.nota == score %}checked{% endif %} required><span>{{ score }} ★</span></label>{% endfor %}</div></fieldset>
+              <label for="editar-comentario">Comentário (opcional)</label><textarea id="editar-comentario" name="comentario" maxlength="1000">{{ user_review.comentario or '' }}</textarea>
+              {% set my_images = recipe_data.review_images.get(user_review.id, []) %}
+              {% if my_images %}<fieldset><legend>Fotos atuais — marque para remover</legend><div class="review-images">{% for image in my_images %}<label class="review-image-removal"><img src="{{ url_for('imagem_avaliacao', image_id=image.id) }}" alt="Foto da sua avaliação"><span><input type="checkbox" name="remover_imagens" value="{{ image.id }}"> Remover</span></label>{% endfor %}</div></fieldset>{% endif %}
+              <label for="editar-imagens">Adicionar fotos (até 3 no total)</label><input id="editar-imagens" type="file" name="imagens" accept="image/jpeg,image/png,image/webp" multiple><small>JPG, PNG ou WEBP, até 5 MB por imagem.</small>
+              <button type="submit" class="btn btn-primary">Salvar alterações</button>
+            </form>
+          </details>
           <form method="post" action="{{ url_for('delete_recipe_review', recipe_id=recipe.id) }}" class="delete-review-form">
             <button type="submit" class="btn btn-outline danger">Excluir minha avaliação</button>
           </form>
         </div>
         {% else %}
-        <form class="review-form" method="post" action="{{ url_for('avaliar_receita', recipe_id=recipe.id) }}">
+        <form class="review-form" method="post" enctype="multipart/form-data" action="{{ url_for('avaliar_receita', recipe_id=recipe.id) }}">
           <fieldset><legend>Deixe sua avaliação</legend><div class="rating-options">{% for score in range(1, 6) %}<label><input type="radio" name="nota" value="{{ score }}" required><span>{{ score }} ★</span></label>{% endfor %}</div></fieldset>
           <label for="comentario">Comentário <span>(opcional)</span></label><textarea id="comentario" name="comentario" maxlength="1000" placeholder="Conte como ficou a receita!"></textarea>
+          <label for="review-imagens">Fotos (opcional, até 3)</label><input id="review-imagens" type="file" name="imagens" accept="image/jpeg,image/png,image/webp" multiple><small>JPG, PNG ou WEBP, até 5 MB por imagem.</small>
           <button type="submit" class="btn btn-primary">Enviar avaliação</button>
         </form>
         {% endif %}
@@ -105,11 +119,12 @@
       <div class="review-list">
         {% for review in recipe_data.reviews %}
         <article class="review">
-          <div class="review-avatar">{{ (review.usuario_nome or 'C')[0]|upper }}</div>
+          <div class="review-avatar">{% if review.usuario_tem_foto %}<img src="{{ url_for('user_photo', user_id=review.usuario_id) }}" alt="">{% else %}{{ (review.usuario_nome or 'C')[0]|upper }}{% endif %}</div>
           <div>
             <h3>{{ review.usuario_nome or 'Chef Sabor PC’s' }}</h3>
             <p class="review-stars">{{ '★' * review.nota }}<span>{{ '★' * (5 - review.nota) }}</span></p>
             {% if review.comentario %}<p>{{ review.comentario }}</p>{% endif %}
+            {% if recipe_data.review_images.get(review.id) %}<div class="review-images">{% for image in recipe_data.review_images[review.id] %}<a href="{{ url_for('imagem_avaliacao', image_id=image.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('imagem_avaliacao', image_id=image.id) }}" alt="Foto da avaliação de {{ review.usuario_nome or 'participante' }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
           </div>
         </article>
         {% else %}<p class="muted-message">Seja a primeira pessoa a avaliar esta receita!</p>

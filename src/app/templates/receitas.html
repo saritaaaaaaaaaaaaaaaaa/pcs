@@ -13,6 +13,7 @@
   {% include 'partials/header.html' %}
 
   <main>
+    {% if request.query_params.get('enviada') == '1' %}<div class="filter-cta" role="status"><p>Sua receita foi enviada e será publicada após aprovação da equipe.</p></div>{% endif %}
     <section class="page-intro">
       <a href="{{ url_for('index') }}" class="back-link">← Voltar ao início</a>
       <div class="intro-copy">
@@ -45,7 +46,7 @@
           <select name="dificuldade">
             <option value="">Todas as dificuldades</option>
             {% for difficulty in difficulties %}
-            <option value="{{ difficulty.dificuldade }}" {% if filters.dificuldade|lower == difficulty.dificuldade|lower %}selected{% endif %}>{{ difficulty.dificuldade }}</option>
+            <option value="{{ difficulty }}" {% if filters.dificuldade|lower == difficulty|lower %}selected{% endif %}>{{ difficulty }}</option>
             {% endfor %}
           </select>
         </label>
@@ -59,6 +60,11 @@
       {% include 'partials/recipe_cards.html' with context %}
     </section>
     {% endif %}
+
+    <section class="recipe-section" aria-labelledby="cartoon-title">
+      <div class="section-heading"><div><h2 id="cartoon-title">Receitas de Desenhos Animados</h2><p>As receitas de desenhos mais bem avaliadas pela comunidade.</p></div></div>
+      {% set recipes = cartoon_recipes %}{% include 'partials/recipe_cards.html' %}
+    </section>
 
     <section class="recipe-section" aria-labelledby="latest-title">
       <div class="section-heading"><div><h2 id="latest-title">Últimas receitas adicionadas</h2><p>Novidades fresquinhas saídas da nossa cozinha.</p></div></div>
