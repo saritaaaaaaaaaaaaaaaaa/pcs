@@ -42,3 +42,4 @@ body{font-family:var(--sans)}
 .auth-main>.wordmark .logo-name{font-size:38px}.site-footer .wordmark .logo-name{font-size:27px}
 @media(max-width:520px){.logo-name{font-size:26px}.logo-ornament{font-size:14px}.site-header{gap:8px}}
 .header-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:7px}
+.cartoon-recipes{text-align:left;margin-top:18px}.cartoon-recipes .section-heading{margin-bottom:26px}.cartoon-recipes .section-heading h3{font:600 clamp(1.5rem,2.4vw,2rem)/1.2 var(--serif);color:#65578f;margin:10px 0}.cartoon-recipes .section-heading p{color:var(--brown-light);margin:0}.cartoon-recipes .recipes-grid{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:800px){.cartoon-recipes .recipes-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.cartoon-recipes .recipes-grid{grid-template-columns:1fr}}

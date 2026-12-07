@@ -73,7 +73,11 @@ def index_page(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"user": request.session.get("user"), "top_rated_recipes": get_top_rated_recipes()[:4]},
+        context={
+            "user": request.session.get("user"),
+            "top_rated_recipes": get_top_rated_recipes()[:4],
+            "cartoon_recipes": get_top_rated_cartoon_recipes()[:3],
+        },
     )
 
 
